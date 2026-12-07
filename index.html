@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Scanner Demo</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:#eef2f7;
+  color:#172033;
+}
+.container{
+  max-width:460px;
+  margin:auto;
+  padding:17px;
+}
+.header{
+  background:linear-gradient(135deg,#064e3b,#059669);
+  color:white;
+  padding:24px;
+  border-radius:18px;
+  margin-bottom:16px;
+}
+.header h2{margin:0 0 8px}
+.header p{margin:0;font-size:13px;color:#d1fae5}
+.card{
+  background:white;
+  padding:18px;
+  border-radius:16px;
+  margin-bottom:15px;
+  box-shadow:0 4px 15px #00000008;
+}
+h3{font-size:17px;margin:0 0 15px}
+.option{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  border:1px solid #e2e8f0;
+  padding:13px;
+  border-radius:11px;
+  margin-bottom:9px;
+  font-size:14px;
+}
+.option:has(input:checked){
+  border-color:#059669;
+  background:#ecfdf5;
+  color:#065f46;
+}
+.option input{
+  width:18px;
+  height:18px;
+  accent-color:#059669;
+}
+button{
+  width:100%;
+  padding:14px;
+  border:0;
+  border-radius:11px;
+  font-size:15px;
+  font-weight:bold;
+  margin-top:9px;
+  cursor:pointer;
+}
+.start,.save{
+  background:#059669;
+  color:white;
+}
+.stop{
+  background:#e2e8f0;
+  color:#334155;
+}
+.hidden{display:none!important}
+#reader{
+  width:100%;
+  overflow:hidden;
+  border-radius:12px;
+}
+#status{
+  text-align:center;
+  color:#64748b;
+  font-size:13px;
+  margin:14px 0;
+}
+.result{
+  background:#ecfdf5;
+  padding:14px;
+  border-radius:11px;
+  font-size:14px;
+  line-height:1.8;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.message{
+  padding:13px;
+  border-radius:10px;
+  margin-top:12px;
+  font-size:14px;
+  line-height:1.6;
+}
+.success{background:#dcfce7;color:#166534}
+.error{background:#fee2e2;color:#991b1b}
+.warning{background:#fef3c7;color:#92400e}
+.note{
+  font-size:12px;
+  color:#64748b;
+  line-height:1.7;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="header">
+  <h2>📷 QR Scanner</h2>
+  <p>QR Code Scan & Google Sheets Entry</p>
+</div>
+
+<div class="card" id="settings">
+
+<h3>১. এন্ট্রির ধরন নির্বাচন করুন</h3>
+
+<label class="option">
+<input type="radio" name="entry" value="স্টক এন্ট্রি" checked>
+📦 স্টক এন্ট্রি
+</label>
+
+<label class="option">
+<input type="radio" name="entry" value="প্রোডাক্ট এন্ট্রি">
+🛍️ প্রোডাক্ট এন্ট্রি
+</label>
+
+<label class="option">
+<input type="radio" name="entry" value="টেস্ট এন্ট্রি">
+🧪 টেস্ট এন্ট্রি
+</label>
+
+<label class="option">
+<input type="radio" name="entry" value="ডেমো এন্ট্রি">
+🖥️ ডেমো এন্ট্রি
+</label>
+
+<label class="option">
+<input type="radio" name="entry" value="অন্যান্য এন্ট্রি">
+📁 অন্যান্য এন্ট্রি
+</label>
+
+<hr style="border:0;border-top:1px solid #eee;margin:18px 0">
+
+<h3>২. একই QR বারবার স্ক্যান করলে?</h3>
+
+<label class="option">
+<input type="radio" name="duplicate" value="ONCE" checked>
+একবারই এন্ট্রি হবে
+</label>
+
+<label class="option">
+<input type="radio" name="duplicate" value="EVERY">
+প্রতিবার এন্ট্রি হবে
+</label>
+
+<p class="note">
+একবার নির্বাচন করলে একই QR-এর তথ্য দ্বিতীয়বার জমা হবে না।
+</p>
+
+<button class="start" onclick="startScanner()">
+📷 স্ক্যান শুরু করুন
+</button>
+
+</div>
+
+<div class="card hidden" id="scannerCard">
+
+<h3>৩. QR Code স্ক্যান করুন</h3>
+
+<div id="reader"></div>
+
+<div id="status">ক্যামেরা প্রস্তুত হচ্ছে...</div>
+
+<button class="stop" onclick="stopScanner()">
+স্ক্যান বন্ধ করুন
+</button>
+
+</div>
+
+<div class="card hidden" id="resultCard">
+
+<h3>স্ক্যানের ফলাফল</h3>
+
+<div id="result" class="result"></div>
+
+<div id="message"></div>
+
+<button class="start" onclick="nextScan()">
+↻ পরবর্তী QR স্ক্যান
+</button>
+
+<button class="stop" onclick="backSettings()">
+সেটিংসে ফিরে যান
+</button>
+
+</div>
+
+</div>
+
+<script>
+
+// =====================================
+// এখানে তোমার Apps Script Web App URL দাও
+// =====================================
+
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxCk3oEIIr0ZvgjvaEcCx7e5dgnW_u21Y0P9-M3jooHGgh7PacwcPaD_1SMtDMO6BpU/exec";
+
+// =====================================
+
+let scanner = null;
+let scanning = false;
+let processing = false;
+
+function getValue(name){
+  const el = document.querySelector(
+    'input[name="'+name+'"]:checked'
+  );
+  return el ? el.value : "";
+}
+
+function startScanner(){
+
+  if(!SCRIPT_URL.startsWith("https://script.google.com/")){
+    alert("প্রথমে SCRIPT_URL-এ Apps Script URL বসাও।");
+    return;
+  }
+
+  if(typeof Html5Qrcode === "undefined"){
+    alert("স্ক্যানার লাইব্রেরি লোড হয়নি।");
+    return;
+  }
+
+  if(scanning || processing) return;
+
+  document.getElementById("settings").classList.add("hidden");
+  document.getElementById("resultCard").classList.add("hidden");
+  document.getElementById("scannerCard").classList.remove("hidden");
+
+  scanner = new Html5Qrcode("reader");
+  scanning = true;
+
+  document.getElementById("status").textContent =
+    "ক্যামেরা চালু হচ্ছে...";
+
+  scanner.start(
+    {facingMode:"environment"},
+    {fps:10,qrbox:{width:230,height:230}},
+    onScanSuccess
+  ).then(()=>{
+    document.getElementById("status").textContent =
+      "QR Code ক্যামেরার সামনে ধরুন";
+  }).catch(err=>{
+    scanning = false;
+    scanner = null;
+    document.getElementById("status").textContent =
+      "ক্যামেরা চালু হয়নি। Browser permission পরীক্ষা করুন।";
+    alert("Camera Error: "+err);
+  });
+}
+
+function stopScanner(){
+
+  if(scanner && scanning){
+    const old = scanner;
+    scanner = null;
+    scanning = false;
+
+    old.stop().then(()=>{
+      old.clear();
+    }).catch(()=>{});
+  }
+}
+
+function onScanSuccess(decodedText){
+
+  if(processing) return;
+
+  processing = true;
+  stopScanner();
+
+  document.getElementById("status").textContent =
+    "QR পাওয়া গেছে। Google Sheet-এ পাঠানো হচ্ছে...";
+
+  const entryType = getValue("entry");
+  const duplicateMode = getValue("duplicate");
+
+  saveToGoogleSheet(decodedText,entryType,duplicateMode);
+}
+
+function saveToGoogleSheet(qr,entry,mode){
+
+  const callbackName =
+    "qrCallback_" + Date.now() + "_" +
+    Math.floor(Math.random()*100000);
+
+  const params = new URLSearchParams({
+    action:"save",
+    qr:qr,
+    entryType:entry,
+    duplicateMode:mode,
+    callback:callbackName
+  });
+
+  const script = document.createElement("script");
+  script.src = SCRIPT_URL + "?" + params.toString();
+
+  let finished = false;
+
+  function cleanup(){
+    finished = true;
+    delete window[callbackName];
+    script.remove();
+  }
+
+  const timeout = setTimeout(()=>{
+    if(finished) return;
+    cleanup();
+    showResult(qr,entry,null,
+      "সার্ভার থেকে উত্তর পাওয়া যায়নি। ইন্টারনেট ও Web App URL পরীক্ষা করো।",
+      "error"
+    );
+  },20000);
+
+  window[callbackName] = function(res){
+    if(finished) return;
+
+    clearTimeout(timeout);
+    cleanup();
+
+    if(res.success){
+      showResult(qr,entry,res,
+        "✓ "+res.message,"success");
+    }else if(res.duplicate){
+      showResult(qr,entry,res,
+        "⚠ "+res.message,"warning");
+    }else{
+      showResult(qr,entry,res,
+        "সমস্যা: "+res.message,"error");
+    }
+  };
+
+  script.onerror = function(){
+    if(finished) return;
+    clearTimeout(timeout);
+    cleanup();
+
+    showResult(qr,entry,null,
+      "Google Apps Script-এর সঙ্গে সংযোগ হয়নি। URL ও Deployment পরীক্ষা করো।",
+      "error"
+    );
+  };
+
+  document.body.appendChild(script);
+}
+
+function getType(value){
+  if(/^https?:\/\//i.test(value)) return "URL";
+  if(/^WIFI:/i.test(value)) return "WiFi";
+  if(/^BEGIN:VCARD/i.test(value)) return "Contact";
+  if(/^mailto:/i.test(value)) return "Email";
+  if(/^tel:/i.test(value)) return "Phone";
+  if(/^sms:/i.test(value)) return "SMS";
+  if(/^geo:/i.test(value)) return "Location";
+  return "Text";
+}
+
+function showResult(qr,entry,res,msg,type){
+
+  document.getElementById("scannerCard").classList.add("hidden");
+  document.getElementById("resultCard").classList.remove("hidden");
+
+  document.getElementById("result").textContent =
+    "এন্ট্রি: "+entry+
+    "\nQR ধরন: "+getType(qr)+
+    "\nQR তথ্য: "+qr;
+
+  const box = document.getElementById("message");
+  box.className = "message "+type;
+  box.textContent = msg;
+
+}
+
+function nextScan(){
+  processing = false;
+  document.getElementById("resultCard").classList.add("hidden");
+  startScanner();
+}
+
+function backSettings(){
+  processing = false;
+  document.getElementById("resultCard").classList.add("hidden");
+  document.getElementById("settings").classList.remove("hidden");
+}
+
+</script>
+</body>
+</html>
